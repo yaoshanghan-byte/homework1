@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新功能｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!--
+=====================================================================
+  新功能頁範本：複製這個檔案、改檔名（例如 products.html），再請 AI 填內容
+  ---------------------------------------------------------------
+  做好之後還要兩件事：
+    1. 在 common.js 的 PAGES 加一行，選單才會出現這一頁
+    2. 把這個 html 上傳到 GitHub
+
+  給 AI 的提示詞範例：
+    「附上我們的 common.js 和 page-template.html。
+      請用 page-template.html 做出 products.html（產品主檔）：
+      欄位：code 料號、name 品名、unit 單位、price 售價、stock 庫存
+      存在 Firestore 集合 products，用料號當文件編號（setData）
+      可以新增、列出、修改、刪除；只有 admin 和 production 可以進來。
+      只能使用 common.js 提供的函式，不要修改 common.js，請給我完整的 products.html。」
+=====================================================================
+-->
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+  <section class="card">
+    <h2>新功能標題</h2>
+    <p>這裡放表單和表格。</p>
+    <div id="msg" class="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+// 從 common.js 取用需要的工具
+import {
+  requirePage, addData, setData, listData, getData, updateData, deleteData,
+  showMsg, esc, errorText, hasRole, currentUser, currentProfile
+} from "./common.js";
+
+// 1. 頁面守門員：檢查登入與角色（roles 不寫 = 所有已核准的人都能用）
+await requirePage({ roles: null });
+
+// 2. 這一頁的功能寫在下面
+</script>
+</body>
+</html>

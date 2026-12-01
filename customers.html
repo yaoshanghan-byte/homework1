@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客戶主檔｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!--
+  客戶主檔（範例功能頁）：新增、列出、刪除客戶
+  集合名稱：customers｜文件編號：客戶編號（例如 C001），所以編號不會重複
+  可以參考這個檔案，請 AI 做出產品主檔、訂單等其他功能頁
+-->
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+  <section class="card">
+    <h2>客戶主檔</h2>
+    <div class="row">
+      <div><label for="cCode">客戶編號</label><input id="cCode" placeholder="C001"></div>
+      <div><label for="cName">客戶名稱</label><input id="cName" placeholder="大雅單車有限公司"></div>
+      <div><label for="cPhone">電話</label><input id="cPhone" placeholder="04-1234-5678"></div>
+    </div>
+    <button id="btnAdd">儲存客戶</button>
+    <div id="msg" class="msg"></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>客戶編號</th><th>客戶名稱</th><th>電話</th><th>最後修改者</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script type="module">
+import { requirePage, setData, listData, deleteData, showMsg, esc, errorText } from "./common.js";
+
+// 這一頁：所有已核准的人都能用；只想給某些角色用，就改成 requirePage({ roles: ["admin", "sales"] })
+await requirePage();
+
+async function load() {
+  try {
+    const rows = await listData("customers", "code");
+    document.getElementById("list").innerHTML = rows.map(c => `
+      <tr><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td>
+        <td>${esc(c.updatedBy || c.createdBy)}</td>
+        <td><button class="small danger" data-del="${esc(c.id)}">刪除</button></td></tr>`).join("")
+      || '<tr><td colspan="5">目前沒有資料</td></tr>';
+    document.querySelectorAll("[data-del]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm("確定要刪除這筆客戶嗎？")) return;
+        try { await deleteData("customers", btn.dataset.del); load(); }
+        catch (err) { showMsg("msg", errorText(err), "err"); }
+      };
+    });
+  } catch (err) {
+    showMsg("msg", errorText(err), "err");
+  }
+}
+
+document.getElementById("btnAdd").onclick = async () => {
+  const code = document.getElementById("cCode").value.trim().toUpperCase();
+  const name = document.getElementById("cName").value.trim();
+  const phone = document.getElementById("cPhone").value.trim();
+  if (!code || !name) return showMsg("msg", "客戶編號和客戶名稱必填", "err");
+  try {
+    await setData("customers", code, { code, name, phone });   // 同編號 = 修改，不會重複
+    showMsg("msg", "已儲存客戶 " + code, "ok");
+    ["cCode", "cName", "cPhone"].forEach(id => document.getElementById(id).value = "");
+    load();
+  } catch (err) {
+    showMsg("msg", errorText(err), "err");
+  }
+};
+
+load();
+</script>
+</body>
+</html>

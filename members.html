@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>會員管理｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!-- 會員管理（只有管理者 admin 可以進來）：核准、停用、指定角色 -->
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+  <section class="card">
+    <h2>會員管理</h2>
+    <p style="margin:0">新會員註冊後是「待審核」，把狀態改成「啟用」並選好角色，按「儲存」即可。不能修改自己的角色與狀態，避免把自己鎖在系統外。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>姓名</th><th>電子郵件</th><th>登入方式</th><th>角色</th><th>狀態</th><th>最近登入</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+    <div id="msg" class="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+import { requirePage, listData, updateData, showMsg, esc, errorText, fmtTime, ROLES, STATUS } from "./common.js";
+
+const { user } = await requirePage({ roles: ["admin"] });
+
+async function load() {
+  try {
+    const rows = await listData("users");
+    const order = { pending: 0, active: 1, disabled: 2 };
+    rows.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || String(a.email).localeCompare(String(b.email)));
+    document.getElementById("list").innerHTML = rows.map(u => {
+      const self = u.id === user.uid;
+      const roleOpts = Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${v}</option>`).join("");
+      const statusOpts = Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${u.status === k ? "selected" : ""}>${v}</option>`).join("");
+      return `<tr>
+        <td>${esc(u.name)}${self ? "（我）" : ""}</td><td>${esc(u.email)}</td><td>${esc(u.provider)}</td>
+        <td><select data-role="${esc(u.id)}" ${self ? "disabled" : ""}>${roleOpts}</select></td>
+        <td><select data-status="${esc(u.id)}" ${self ? "disabled" : ""}>${statusOpts}</select>
+            <span class="st st-${esc(u.status)}">${esc(STATUS[u.status] || "未設定")}</span></td>
+        <td>${esc(fmtTime(u.lastLogin))}</td>
+        <td>${self ? "" : `<button class="small" data-save="${esc(u.id)}">儲存</button>`}</td></tr>`;
+    }).join("") || '<tr><td colspan="7">沒有會員資料</td></tr>';
+
+    document.querySelectorAll("[data-save]").forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.dataset.save;
+        const role = document.querySelector(`[data-role="${id}"]`).value;
+        const status = document.querySelector(`[data-status="${id}"]`).value;
+        try {
+          await updateData("users", id, { role, status });
+          showMsg("msg", `已更新：${ROLES[role]}／${STATUS[status]}`, "ok");
+          load();
+        } catch (err) {
+          showMsg("msg", errorText(err), "err");
+        }
+      };
+    });
+  } catch (err) {
+    showMsg("msg", errorText(err), "err");
+  }
+}
+
+load();
+</script>
+</body>
+</html>

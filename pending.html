@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>等待核准｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!-- 待審核／停用頁：帳號還沒被管理者核准、或已被停用時顯示 -->
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+  <section class="card narrow">
+    <h2 id="waitTitle">等待管理者核准</h2>
+    <p id="waitText">你的帳號已建立，請通知組長在「會員管理」核准後，按「重新檢查」。</p>
+    <button id="btnRecheck">重新檢查</button>
+  </section>
+</main>
+
+<script type="module">
+import { requirePage } from "./common.js";
+
+const { profile } = await requirePage({ allowInactive: true });
+
+if (profile.status === "active") {
+  location.href = "home.html";
+} else if (profile.status === "disabled") {
+  document.getElementById("waitTitle").textContent = "帳號已停用";
+  document.getElementById("waitText").textContent = "你的帳號已被管理者停用，如有疑問請聯絡組長。";
+  document.getElementById("btnRecheck").classList.add("hidden");
+}
+document.getElementById("btnRecheck").onclick = () => location.reload();
+</script>
+</body>
+</html>

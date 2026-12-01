@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>產品主檔｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!--
+=====================================================================
+  產品主檔（products.html）
+  ---------------------------------------------------------------
+  集合名稱：products｜文件編號：料號（例如 DRV-001），所以料號不會重複
+  欄位：code 料號、name 品名、category 系統分類、part 零件類別、spec 規格/材質、
+        unit 單位、price 售價、stdCost 標準成本、stock 現有庫存、safety 安全庫存、
+        status 狀態（販售中／停售）、note 備註
+  權限：admin、production 可以進來；只有 admin 可以刪除
+  分類：改下面程式裡的 CATEGORIES 就能增減系統分類與零件類別
+=====================================================================
+-->
+<style>
+  /* 這一頁專用的樣式 */
+  .sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .sum button { margin: 0; text-align: left; background: var(--card); color: var(--dark); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .sum button b { display: block; font-size: 24px; color: var(--teal); }
+  .sum button.on { border: 2px solid var(--teal); background: var(--mint); }
+  .inline { display: flex; gap: 8px; align-items: flex-end; }
+  .inline input { flex: 1; }
+  .inline button { margin: 0; white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  tr.low td { background: var(--warnbg); }
+  .tag { font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--mint); color: var(--teal); }
+  .tag.off { background: #E5E7EB; color: #4B5563; }
+  .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .tools > div { min-width: 180px; }
+  .tools label.check { display: flex; gap: 6px; align-items: center; font-weight: 400; margin: 0 0 8px; }
+  .tools label.check input { width: auto; }
+  .muted { color: #5B6475; font-size: 14px; }
+</style>
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+
+  <!-- ===== 各系統產品數（點一下可篩選） ===== -->
+  <div id="summary" class="sum"></div>
+
+  <!-- ===== 新增／修改表單 ===== -->
+  <section class="card">
+    <h2 id="formTitle">新增產品</h2>
+    <div class="row">
+      <div><label for="fCategory">系統分類 *</label><select id="fCategory"></select></div>
+      <div><label for="fPart">零件類別 *</label><select id="fPart"></select></div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="fCode">料號 *</label>
+        <div class="inline">
+          <input id="fCode" placeholder="例如 DRV-001">
+          <button id="btnAutoCode" class="secondary" type="button">自動編號</button>
+        </div>
+      </div>
+      <div><label for="fName">品名 *</label><input id="fName" placeholder="例如 鋁合金大盤 52T"></div>
+    </div>
+    <div class="row">
+      <div><label for="fSpec">規格／材質</label><input id="fSpec" placeholder="例如 6061 鋁合金、110BCD"></div>
+      <div><label for="fUnit">單位</label>
+        <select id="fUnit"><option>個</option><option>組</option><option>對</option><option>支</option><option>條</option><option>片</option><option>套</option></select>
+      </div>
+      <div><label for="fStatus">狀態</label>
+        <select id="fStatus"><option value="active">販售中</option><option value="inactive">停售</option></select>
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="fPrice">售價（元）</label><input id="fPrice" type="number" min="0" step="1" value="0"></div>
+      <div><label for="fCost">標準成本（元）</label><input id="fCost" type="number" min="0" step="1" value="0"></div>
+      <div><label for="fStock">現有庫存</label><input id="fStock" type="number" min="0" step="1" value="0"></div>
+      <div><label for="fSafety">安全庫存</label><input id="fSafety" type="number" min="0" step="1" value="0"></div>
+    </div>
+    <label for="fNote">備註</label>
+    <input id="fNote" placeholder="例如 適用公路車、主要客戶 C004">
+    <p id="margin" class="muted">毛利：—</p>
+    <button id="btnSave">儲存產品</button>
+    <button id="btnCancel" class="secondary hidden" type="button">取消修改</button>
+    <div id="formMsg" class="msg"></div>
+  </section>
+
+  <!-- ===== 產品清單 ===== -->
+  <section class="card">
+    <h2>產品清單</h2>
+    <div class="tools">
+      <div><label for="qCategory">系統分類</label><select id="qCategory"></select></div>
+      <div><label for="qStatus">狀態</label>
+        <select id="qStatus"><option value="">全部</option><option value="active">販售中</option><option value="inactive">停售</option></select>
+      </div>
+      <div style="flex:1"><label for="qText">搜尋（料號、品名、規格）</label><input id="qText" placeholder="輸入關鍵字"></div>
+      <div><label class="check"><input type="checkbox" id="qLow">只看低於安全庫存</label></div>
+      <div><button id="btnCsv" class="secondary" type="button">匯出 CSV</button></div>
+    </div>
+    <p id="count" class="muted"></p>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>料號</th><th>品名</th><th>系統分類</th><th>零件類別</th><th>規格／材質</th>
+        <th class="num">售價</th><th class="num">標準成本</th><th class="num">毛利率</th>
+        <th class="num">現有庫存</th><th class="num">安全庫存</th><th>狀態</th><th></th>
+      </tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+    <div id="listMsg" class="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+import {
+  requirePage, setData, listData, getData, deleteData,
+  showMsg, esc, errorText, hasRole
+} from "./common.js";
+
+// 1. 頁面守門員：只有管理者和生管可以進來
+await requirePage({ roles: ["admin", "production"] });
+
+// ---------------------------------------------------------------
+// 2. 七大系統分類：系統名稱 → 料號字首、零件類別
+// ---------------------------------------------------------------
+const CATEGORIES = {
+  "傳動系統":               { prefix: "DRV", parts: ["大盤", "飛輪", "鏈條"] },
+  "煞車系統":               { prefix: "BRK", parts: ["卡鉗", "碟盤"] },
+  "轉向系統":               { prefix: "STR", parts: ["車手把", "龍頭", "頭碗"] },
+  "輪組系統":               { prefix: "WHL", parts: ["花鼓", "輪圈", "鋼絲"] },
+  "懸吊系統":               { prefix: "SUS", parts: ["前叉", "後避震"] },
+  "車架與座管":             { prefix: "FRM", parts: ["車架", "座管"] },
+  "E-Bike 電控與馬達機構件": { prefix: "EBK", parts: ["馬達機構件", "電池盒", "控制器外殼", "感測器支架"] }
+};
+const STATUS_TEXT = { active: "販售中", inactive: "停售" };
+
+let products = [];        // 從資料庫讀出的全部產品
+let editingCode = null;   // 正在修改的料號；null = 新增模式
+const $ = id => document.getElementById(id);
+const num = id => Number($(id).value || 0);
+
+// ---------------------------------------------------------------
+// 3. 下拉選單
+// ---------------------------------------------------------------
+$("fCategory").innerHTML = Object.keys(CATEGORIES).map(c => `<option>${esc(c)}</option>`).join("");
+$("qCategory").innerHTML = '<option value="">全部</option>' +
+  Object.keys(CATEGORIES).map(c => `<option>${esc(c)}</option>`).join("");
+
+function fillParts(selected) {
+  const parts = CATEGORIES[$("fCategory").value].parts;
+  $("fPart").innerHTML = parts.map(p => `<option ${p === selected ? "selected" : ""}>${esc(p)}</option>`).join("");
+}
+$("fCategory").onchange = () => { fillParts(); if (!editingCode) $("fCode").value = ""; };
+fillParts();
+
+// ---------------------------------------------------------------
+// 4. 自動編號：依系統字首找下一個號碼，例如 DRV-001、DRV-002
+// ---------------------------------------------------------------
+function nextCode() {
+  const prefix = CATEGORIES[$("fCategory").value].prefix + "-";
+  const max = products
+    .filter(p => String(p.code).startsWith(prefix))
+    .map(p => parseInt(String(p.code).slice(prefix.length), 10) || 0)
+    .reduce((a, b) => Math.max(a, b), 0);
+  return prefix + String(max + 1).padStart(3, "0");
+}
+$("btnAutoCode").onclick = () => { $("fCode").value = nextCode(); };
+
+// 即時顯示毛利
+function showMargin() {
+  const price = num("fPrice"), cost = num("fCost");
+  $("margin").textContent = price > 0
+    ? `毛利：${(price - cost).toLocaleString()} 元（毛利率 ${((price - cost) / price * 100).toFixed(1)}%）`
+    : "毛利：—";
+}
+["fPrice", "fCost"].forEach(id => $(id).oninput = showMargin);
+
+// ---------------------------------------------------------------
+// 5. 儲存（新增或修改）
+// ---------------------------------------------------------------
+function resetForm() {
+  editingCode = null;
+  $("formTitle").textContent = "新增產品";
+  $("btnSave").textContent = "儲存產品";
+  $("btnCancel").classList.add("hidden");
+  $("fCode").disabled = false;
+  $("btnAutoCode").disabled = false;
+  ["fCode", "fName", "fSpec", "fNote"].forEach(id => $(id).value = "");
+  ["fPrice", "fCost", "fStock", "fSafety"].forEach(id => $(id).value = 0);
+  $("fStatus").value = "active";
+  showMargin();
+}
+$("btnCancel").onclick = () => { resetForm(); $("formMsg").className = "msg"; };
+
+$("btnSave").onclick = async () => {
+  const code = $("fCode").value.trim().toUpperCase();
+  const data = {
+    code,
+    name: $("fName").value.trim(),
+    category: $("fCategory").value,
+    part: $("fPart").value,
+    spec: $("fSpec").value.trim(),
+    unit: $("fUnit").value,
+    status: $("fStatus").value,
+    price: num("fPrice"),
+    stdCost: num("fCost"),
+    stock: num("fStock"),
+    safety: num("fSafety"),
+    note: $("fNote").value.trim()
+  };
+  // 檢查必填與數字
+  if (!code || !data.name) return showMsg("formMsg", "料號和品名必填", "err");
+  if (!/^[A-Z0-9-]+$/.test(code)) return showMsg("formMsg", "料號只能用英文、數字和「-」", "err");
+  if ([data.price, data.stdCost, data.stock, data.safety].some(n => n < 0 || Number.isNaN(n))) {
+    return showMsg("formMsg", "售價、成本、庫存不能是負數", "err");
+  }
+  if (data.price > 0 && data.stdCost > data.price &&
+      !confirm("標準成本高於售價，會賠錢。確定要儲存嗎？")) return;
+
+  try {
+    // 新增時檢查料號是否已存在，避免覆蓋別人的資料
+    if (!editingCode && await getData("products", code)) {
+      return showMsg("formMsg", `料號 ${code} 已經存在，請換一個或按清單的「修改」`, "err");
+    }
+    await setData("products", code, data);
+    showMsg("formMsg", (editingCode ? "已修改 " : "已新增 ") + code + " " + data.name, "ok");
+    resetForm();
+    await load();
+  } catch (err) {
+    showMsg("formMsg", errorText(err), "err");
+  }
+};
+
+// 點清單的「修改」：把資料帶回表單
+function startEdit(code) {
+  const p = products.find(x => x.code === code);
+  if (!p) return;
+  editingCode = code;
+  $("formTitle").textContent = "修改產品：" + code;
+  $("btnSave").textContent = "儲存修改";
+  $("btnCancel").classList.remove("hidden");
+  $("fCategory").value = CATEGORIES[p.category] ? p.category : Object.keys(CATEGORIES)[0];
+  fillParts(p.part);
+  $("fCode").value = p.code; $("fCode").disabled = true; $("btnAutoCode").disabled = true;
+  $("fName").value = p.name || "";
+  $("fSpec").value = p.spec || "";
+  $("fUnit").value = p.unit || "個";
+  $("fStatus").value = p.status || "active";
+  $("fPrice").value = p.price ?? 0;
+  $("fCost").value = p.stdCost ?? 0;
+  $("fStock").value = p.stock ?? 0;
+  $("fSafety").value = p.safety ?? 0;
+  $("fNote").value = p.note || "";
+  showMargin();
+  $("formMsg").className = "msg";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ---------------------------------------------------------------
+// 6. 讀取、統計、篩選、清單
+// ---------------------------------------------------------------
+async function load() {
+  try {
+    products = await listData("products", "code");
+    render();
+  } catch (err) {
+    showMsg("listMsg", errorText(err), "err");
+  }
+}
+
+function filtered() {
+  const cat = $("qCategory").value, st = $("qStatus").value;
+  const text = $("qText").value.trim().toLowerCase();
+  const lowOnly = $("qLow").checked;
+  return products.filter(p =>
+    (!cat || p.category === cat) &&
+    (!st || (p.status || "active") === st) &&
+    (!text || [p.code, p.name, p.spec].join(" ").toLowerCase().includes(text)) &&
+    (!lowOnly || Number(p.stock || 0) < Number(p.safety || 0))
+  );
+}
+
+function render() {
+  // 各系統產品數（點一下可篩選）
+  const cur = $("qCategory").value;
+  const lowCount = products.filter(p => Number(p.stock || 0) < Number(p.safety || 0)).length;
+  $("summary").innerHTML =
+    `<button data-cat="" class="${cur === "" ? "on" : ""}">全部產品<b>${products.length}</b></button>` +
+    Object.keys(CATEGORIES).map(c =>
+      `<button data-cat="${esc(c)}" class="${cur === c ? "on" : ""}">${esc(c)}<b>${products.filter(p => p.category === c).length}</b></button>`
+    ).join("") +
+    `<button data-low="1">低於安全庫存<b style="color:var(--warn)">${lowCount}</b></button>`;
+  document.querySelectorAll("#summary [data-cat]").forEach(b => b.onclick = () => { $("qCategory").value = b.dataset.cat; $("qLow").checked = false; render(); });
+  document.querySelector("#summary [data-low]").onclick = () => { $("qCategory").value = ""; $("qLow").checked = true; render(); };
+
+  // 產品清單
+  const rows = filtered();
+  $("count").textContent = `共 ${rows.length} 筆`;
+  const canDelete = hasRole("admin");
+  $("list").innerHTML = rows.map(p => {
+    const low = Number(p.stock || 0) < Number(p.safety || 0);
+    const rate = p.price > 0 ? ((p.price - p.stdCost) / p.price * 100).toFixed(1) + "%" : "—";
+    return `<tr class="${low ? "low" : ""}">
+      <td>${esc(p.code)}</td><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.part)}</td><td>${esc(p.spec)}</td>
+      <td class="num">${Number(p.price || 0).toLocaleString()}</td>
+      <td class="num">${Number(p.stdCost || 0).toLocaleString()}</td>
+      <td class="num">${rate}</td>
+      <td class="num">${Number(p.stock || 0).toLocaleString()}${low ? " ⚠" : ""}</td>
+      <td class="num">${Number(p.safety || 0).toLocaleString()}</td>
+      <td><span class="tag ${p.status === "inactive" ? "off" : ""}">${STATUS_TEXT[p.status] || "販售中"}</span></td>
+      <td>
+        <button class="small" data-edit="${esc(p.code)}">修改</button>
+        ${canDelete ? `<button class="small danger" data-del="${esc(p.code)}">刪除</button>` : ""}
+      </td></tr>`;
+  }).join("") || '<tr><td colspan="12">沒有符合的產品</td></tr>';
+
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => startEdit(b.dataset.edit));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const code = b.dataset.del;
+    if (!confirm(`確定要刪除 ${code}？刪除後無法復原。\n（不想再賣，建議改成「停售」就好）`)) return;
+    try {
+      await deleteData("products", code);
+      showMsg("listMsg", "已刪除 " + code, "ok");
+      if (editingCode === code) resetForm();
+      await load();
+    } catch (err) {
+      showMsg("listMsg", errorText(err), "err");
+    }
+  });
+}
+
+["qCategory", "qStatus", "qLow"].forEach(id => $(id).onchange = render);
+$("qText").oninput = render;
+
+// ---------------------------------------------------------------
+// 7. 匯出 CSV（用 Excel 開啟；匯出的是目前篩選後的資料）
+// ---------------------------------------------------------------
+$("btnCsv").onclick = () => {
+  const head = ["料號", "品名", "系統分類", "零件類別", "規格材質", "單位", "售價", "標準成本", "現有庫存", "安全庫存", "狀態", "備註"];
+  const rows = filtered().map(p => [p.code, p.name, p.category, p.part, p.spec, p.unit, p.price, p.stdCost, p.stock, p.safety, STATUS_TEXT[p.status] || "販售中", p.note]);
+  const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `產品主檔_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+};
+
+showMargin();
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首頁｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!-- 首頁：依登入者的角色，列出可以使用的功能 -->
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+  <section class="card">
+    <h2 id="hello">歡迎</h2>
+    <p>請選擇要使用的功能：</p>
+    <div id="tiles" class="tiles"></div>
+  </section>
+</main>
+
+<script type="module">
+import { requirePage, PAGES, ROLES, esc } from "./common.js";
+
+const { profile } = await requirePage();
+
+document.getElementById("hello").textContent = `歡迎，${profile.name}（${ROLES[profile.role] || profile.role}）`;
+document.getElementById("tiles").innerHTML = PAGES
+  .filter(p => p.file !== "home.html" && (!p.roles || p.roles.includes(profile.role)))
+  .map(p => `<a class="tile" href="${p.file}">${esc(p.label)}</a>`).join("");
+</script>
+</body>
+</html>
